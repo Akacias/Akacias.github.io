@@ -1,0 +1,64 @@
+---
+// Score pages or photos. Press one to open it full screen and turn pages.
+import { Image, getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+interface Props { pictures: ImageMetadata[]; name: string; score?: boolean }
+const { pictures, name, score = false } = Astro.props;
+const full = await Promise.all(pictures.map((src) => getImage({ src, width: Math.min(src.width, 2200), format: 'webp' })));
+const label = (i: number) => (score ? `${name}, score page ${i + 1}` : `${name}, picture ${i + 1}`);
+---
+<page-viewer>
+  <ul class:list={{ score }}>
+    {pictures.map((src, i) => <li><button type="button" data-full={full[i].src} aria-label={`Open ${label(i)}`}><Image src={src} alt={label(i)} widths={[400, 800, 1200]} sizes="(max-width: 700px) 70vw, 33vw" /></button></li>)}
+  </ul>
+  <dialog aria-label={name}>
+    <img alt="" />
+    <div><button type="button" data-go="-1">Previous</button><output></output><button type="button" data-go="1">Next</button><button type="button" data-go="0">Close</button></div>
+  </dialog>
+</page-viewer>
+<style is:global>
+  page-viewer ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: clamp(10px, 1.4vw, 20px); overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 4px 12px; margin: -4px }
+  page-viewer li { scroll-snap-align: start }
+  page-viewer li button { display: block; width: 100%; background: #fff }
+  page-viewer li img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; transition: opacity .3s }
+  page-viewer .score { grid-auto-columns: minmax(230px, 340px) }
+  page-viewer .score img { aspect-ratio: auto; opacity: .88 }
+  page-viewer li button:hover img { opacity: 1 }
+  page-viewer dialog { border: 0; padding: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #050505; color: var(--ink) }
+  page-viewer dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto }
+  page-viewer dialog img { width: 100%; height: 100%; object-fit: contain; padding: 16px }
+  page-viewer dialog div { display: flex; justify-content: center; align-items: center; gap: clamp(14px, 3vw, 34px); padding: 6px 16px 14px }
+  page-viewer dialog button { min-height: 44px }
+  page-viewer dialog button:disabled { opacity: .35; cursor: default }
+  page-viewer output { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; color: var(--quiet) }
+</style>
+<script>
+  class PageViewer extends HTMLElement {
+    connectedCallback() {
+      const pages = [...this.querySelectorAll<HTMLButtonElement>('[data-full]')];
+      const dialog = this.querySelector('dialog')!;
+      const image = dialog.querySelector('img')!;
+      const [back, next] = dialog.querySelectorAll<HTMLButtonElement>('[data-go]');
+      let at = 0;
+      const show = (i: number) => {
+        at = Math.max(0, Math.min(pages.length - 1, i));
+        image.src = pages[at].dataset.full!;
+        image.alt = pages[at].querySelector('img')!.alt;
+        dialog.querySelector('output')!.textContent = `${at + 1} of ${pages.length}`;
+        back.disabled = at === 0;
+        next.disabled = at === pages.length - 1;
+      };
+      pages.forEach((page, i) => (page.onclick = () => { show(i); dialog.showModal(); }));
+      dialog.onclick = (e) => {
+        const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go;
+        if (go === '0' || e.target === dialog) dialog.close();
+        else if (go) show(at + Number(go));
+      };
+      dialog.onkeydown = (e) => { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); };
+      let x = 0;
+      image.ontouchstart = (e) => { x = e.touches[0].clientX; };
+      image.ontouchend = (e) => { const d = e.changedTouches[0].clientX - x; if (Math.abs(d) > 50) show(at + (d < 0 ? 1 : -1)); };
+    }
+  }
+  if (!customElements.get('page-viewer')) customElements.define('page-viewer', PageViewer);
+</script>

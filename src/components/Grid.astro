@@ -1,0 +1,18 @@
+---
+// Any number of works. The first is large; the rest fall into pairs, and a leftover one fills its row.
+import Card from './Card.astro';
+import type { Work } from '../lib/works';
+const { works } = Astro.props as { works: Work[] };
+const odd = (works.length - 1) % 2 === 1;
+---
+<ul>
+  {works.map((work, i) => {
+    const big = i === 0 || (odd && i === works.length - 1);
+    return <li class:list={{ big }}><Card work={work} big={big} /></li>;
+  })}
+</ul>
+<style>
+  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px) }
+  .big { grid-column: 1 / -1 }
+  @media (max-width: 760px) { ul { grid-template-columns: minmax(0, 1fr) } }
+</style>

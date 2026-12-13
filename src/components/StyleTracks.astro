@@ -1,0 +1,35 @@
+---
+// The tracks in src/music/tracks.yaml, over their own picture. Part of Games & Media.
+import { Image } from 'astro:assets';
+import Waveform from './Waveform.astro';
+import { settings, siteImage } from '../lib/settings';
+import { styleTracks } from '../lib/music';
+import { waveform } from '../lib/peaks';
+import { clock } from '../lib/sound';
+import '../styles/tracks.css';
+const part = settings['games-media'].styles;
+const tracks = await Promise.all(styleTracks.map(async (t) => ({ ...t, wave: await waveform('music', t.file) })));
+---
+<section id="music">
+  <Image src={siteImage(part.background)} alt="" widths={[800, 1600, 2400]} sizes="100vw" />
+  <div class="wrap">
+    <div><h2>{part.title}</h2><p class="lead">{part.intro}</p></div>
+    <ol class="tracks">
+      {tracks.map((t) => (
+        <li class="track" data-url={t.url} data-title={t.title} data-work={part.title} data-href="/games-media#music">
+          <button type="button" class="go" aria-label={`Play ${t.title}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z" /><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button>
+          <div class="name"><span class="serif">{t.title}</span>{t.note && <small>{t.note}</small>}</div>
+          {t.wave && <Waveform peaks={t.wave.peaks} />}
+          <span class="time">{t.wave && clock(t.wave.seconds)}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+<style>
+  section { position: relative; margin-top: clamp(80px, 10vw, 150px); background: #0b0d10; isolation: isolate; overflow: hidden; scroll-margin-top: 60px }
+  section > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: .36; z-index: -1 }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 28px clamp(24px, 5vw, 80px); padding-block: clamp(64px, 9vw, 130px) }
+  .lead { margin-top: 16px }
+  @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr) } }
+</style>

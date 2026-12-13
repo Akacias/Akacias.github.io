@@ -1,0 +1,90 @@
+---
+import { render } from 'astro:content';
+import { Image } from 'astro:assets';
+import Page from '../layouts/Page.astro';
+import Backdrop from '../components/Backdrop.astro';
+import Video from '../components/Video.astro';
+import Audio from '../components/Audio.astro';
+import Layers from '../components/Layers.astro';
+import Pictures from '../components/Pictures.astro';
+import Soundcloud from '../components/Soundcloud.astro';
+import { allWorks, inSection, byCategory, picturesIn } from '../lib/works';
+
+export async function getStaticPaths() {
+  const works = await allWorks();
+  return works.map((work) => {
+    // "Next" follows the order visitors saw in the list they came from.
+    const section = work.data.sections[0];
+    const list = section === 'music' ? byCategory(inSection(works, section)).flatMap((g) => g.works) : inSection(works, section);
+    const next = list[(list.findIndex((w) => w.id === work.id) + 1) % list.length];
+    const companion = work.data.companion && works.find((w) => w.id === work.data.companion!.work);
+    if (work.data.companion && !companion) throw new Error(`The work "${work.id}" has the companion "${work.data.companion.work}", but there is no such folder`);
+    return { params: { work: work.id }, props: { work, next: next.id === work.id ? undefined : next, companion } };
+  });
+}
+const { work, next, companion } = Astro.props;
+const d = work.data;
+const { Content } = await render(work);
+const facts = [...(d.year === undefined ? [] : [{ label: typeof d.year === 'number' ? 'Year' : 'Status', text: String(d.year) }]), ...d.facts];
+---
+<Page title={d.title} description={d.summary} accent={d.accent} share={d.cover ?? d.background}>
+  <Backdrop image={d.background} position={d.position} notation={d.notation} strength={d.notation ? 0.17 : d.lettering ? 0 : 0.4} />
+  <article class="wrap">
+    <header>
+      {d.lettering ? <h1 class="lettering"><Image src={d.lettering} alt={d.title} widths={[600, 1000, 1600]} sizes="80vw" loading="eager" /></h1> : <h1>{d.title}</h1>}
+      {d.translation && <p class="translation">{d.translation}</p>}
+      <p class="lead">{d.summary}</p>
+    </header>
+    <div class="about">
+      <div class="prose"><Content /></div>
+      <dl>{facts.map((f) => <div><dt>{f.label}</dt><dd>{f.text}</dd></div>)}</dl>
+    </div>
+    {d.blocks.map((b) => (
+      <section class:list={['block', b.size, b.align]}>
+        {b.heading && <h2>{b.heading}</h2>}
+        {b.type === 'text' && <div class="prose">{b.text.trim().split(/\n\s*\n/).map((p) => <p>{p}</p>)}</div>}
+        {b.type === 'video' && <Video work={work.id} title={b.title ?? d.title} file={b.file} youtube={b.youtube} vimeo={b.vimeo} poster={b.poster} />}
+        {b.type === 'audio' && <Audio work={work.id} workTitle={d.title} tracks={b.tracks} />}
+        {b.type === 'layers' && <Layers work={work.id} intro={b.intro} layers={b.layers} />}
+        {b.type === 'soundcloud' && <Soundcloud url={b.url} title={b.title ?? d.title} />}
+        {b.type === 'score' && <Pictures score pictures={picturesIn(work.id, 'score')} name={d.title} />}
+        {b.type === 'score' && b.note && <p class="caption">{b.note}</p>}
+        {b.type === 'gallery' && <Pictures pictures={picturesIn(work.id, 'gallery')} name={d.title} />}
+        {b.type === 'image' && <Image src={b.image} alt={b.alt} widths={[600, 1200, 2000]} sizes="100vw" />}
+        {b.caption && <p class="caption">{b.caption}</p>}
+      </section>
+    ))}
+  </article>
+  {companion && (
+    <a class="companion" href={`/${companion.id}`}>
+      <Image src={companion.data.cover ?? companion.data.background} alt="" widths={[800, 1600]} sizes="100vw" class:list={{ notation: companion.data.notation }} />
+      <div class="wrap"><p>{d.companion!.text}</p><h2>{companion.data.title}</h2></div>
+    </a>
+  )}
+  {next && <a class="next wrap" href={`/${next.id}`}><span class="quiet">Next</span><h2>{next.data.title}</h2></a>}
+</Page>
+<style>
+  article header { padding-block: clamp(50px, 16vh, 190px) clamp(40px, 7vw, 90px) }
+  header .lead { margin-top: 24px }
+  .translation { margin-top: 14px; color: var(--quiet); font-size: 1.4rem }
+  .lettering img { width: min(100%, 860px); height: auto; mix-blend-mode: screen }
+  .about { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px clamp(32px, 7vw, 120px) }
+  dl div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 16px; padding-block: 11px; border-top: 1px solid var(--line) }
+  dt { color: var(--quiet) }
+  .block { margin-top: clamp(56px, 8vw, 110px) }
+  .block > img { height: auto }
+  .block h2 { margin-bottom: 24px }
+  .caption { color: var(--quiet); margin-top: 14px; max-width: 42em }
+  .small { width: min(100%, 440px) } .medium { width: min(100%, 780px) } .wide { width: 100% }
+  .full { width: 100vw; margin-inline: calc(50% - 50vw) }
+  .center:not(.full) { margin-inline: auto } .right:not(.full) { margin-left: auto }
+  .full > h2, .full > .caption { padding-inline: var(--gutter) }
+  .companion { position: relative; display: block; margin-top: clamp(80px, 11vw, 160px); background: #000; text-decoration: none; overflow: hidden }
+  .companion img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .28; transition: opacity .5s }
+  .companion:hover img { opacity: .48 }
+  .companion .wrap { position: relative; padding-block: clamp(60px, 9vw, 130px) }
+  .companion h2, .next h2 { font-size: clamp(2.6rem, 7vw, 6rem); margin-top: 10px }
+  .next { display: block; text-decoration: none; margin-top: clamp(70px, 9vw, 130px) }
+  .next:hover h2 { text-decoration: underline; text-decoration-thickness: 1px }
+  @media (max-width: 860px) { .about { grid-template-columns: minmax(0, 1fr) } }
+</style>

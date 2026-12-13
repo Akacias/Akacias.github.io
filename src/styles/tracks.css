@@ -1,0 +1,18 @@
+/* Track rows with waveforms: work pages and the Music page. */
+.tracks { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, transparent) }
+.track { display: grid; grid-template-columns: 52px minmax(120px, 240px) minmax(0, 1fr) 48px; gap: 18px; align-items: center; padding: 12px 14px 12px 8px; border-bottom: 1px solid var(--line) }
+.track[hidden] { display: none }
+.go { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50% }
+.go svg { width: 24px; fill: var(--ink) }
+.go:hover svg { fill: var(--accent) }
+.track .i-play { display: inline } .track .i-pause { display: none }
+.track.playing .i-play { display: none } .track.playing .i-pause { display: inline }
+.track .serif { font-size: 1.5rem; display: block }
+.track small { color: var(--quiet); font-size: .94rem }
+.wave { height: 60px; width: 100%; --p: 0% }
+.wave svg { width: 100%; height: 100%; display: block; -webkit-mask: none }
+.wave path { stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 1.7; fill: none; vector-effect: non-scaling-stroke }
+.track.current .wave { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent) var(--p), transparent var(--p)); border-right: 0 }
+.track.current .wave path { stroke: var(--ink) }
+.track .time { font-variant-numeric: tabular-nums; color: var(--quiet); text-align: right }
+@media (max-width: 640px) { .wave path { stroke-width: .9 } .track { grid-template-columns: 52px minmax(0, 1fr) 44px } .wave { grid-column: 1 / -1; grid-row: 2; height: 44px } }

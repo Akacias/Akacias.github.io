@@ -1,0 +1,9 @@
+# The "Music by style" list on the Games & Media page, in this order.
+# Put the mp3 in this folder and add a line. "note" is optional.
+- { title: Epic orchestral, file: epic-orchestral.mp3 }
+- { title: Suspenseful electronic, file: suspenseful-electronic.mp3 }
+- { title: Somber strings, file: somber-strings.mp3 }
+- { title: Experimental electronic, file: experimental-electronic.mp3 }
+- { title: Upbeat electronic, file: upbeat-electronic.mp3 }
+- { title: "Nostalgic, sentimental", file: nostalgic-sentimental.mp3 }
+- { title: "Renaissance, Baroque-like", file: renaissance-baroque-like.mp3 }

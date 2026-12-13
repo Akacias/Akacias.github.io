@@ -1,0 +1,130 @@
+---
+// The track that is playing fills the top of the page: its picture, title and waveform.
+import { Image } from 'astro:assets';
+import Page from '../layouts/Page.astro';
+import Waveform from '../components/Waveform.astro';
+import AllWorks from '../components/AllWorks.astro';
+import { settings } from '../lib/settings';
+import { allWorks, inSection } from '../lib/works';
+import { recordings, attributes } from '../lib/stage';
+import { clock } from '../lib/sound';
+import '../styles/tracks.css';
+
+const page = settings.music;
+const works = inSection(await allWorks(), 'music');
+const chosen = works.filter((w) => w.data.highlight !== undefined).sort((a, b) => a.data.highlight! - b.data.highlight!);
+const audio = new Map(await Promise.all(works.map(async (w) => [w.id, await recordings(w)] as const)));
+const pieces = chosen.map((work) => ({ work, parts: audio.get(work.id)! }));
+const tracks = [...pieces.flatMap((p) => p.parts), ...works.flatMap((w) => audio.get(w.id)!)];
+const first = tracks[0];
+const pictures = tracks.filter((t, i) => tracks.findIndex((o) => o.picture === t.picture) === i);
+---
+<Page title={page.title} description={page.intro} share={works[0]?.data.background}>
+  <music-page>
+    <div class="backdrop" aria-hidden="true">
+      {pictures.map((t) => <img src={t === first ? t.picture : undefined} data-src={t.picture} alt="" class:list={{ on: t === first, notation: t.notation }} style={`object-position:${t.position}`} />)}
+    </div>
+    {first ? (
+    <section class="stage track" {...attributes(first)} style={first.accent && `--accent:${first.accent}`}>
+      <div class="wrap">
+        <div class="head"><h1>{page.title}</h1><p>{page.intro}</p></div>
+        <div class="now">
+          <button type="button" class="go" aria-label={`Play ${first.title}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z" /><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button>
+          <div><h2 class="title">{first.title}</h2><p class="note">{first.note}</p></div>
+        </div>
+        {first.wave && <Waveform peaks={first.wave.peaks} />}
+      </div>
+    </section>
+    ) : <div class="wrap plain"><h1>{page.title}</h1><p class="lead">{page.intro}</p></div>}
+    <div class="rest">
+      <section class="wrap">
+        <h2>{page.pieces}</h2>
+        <ul class="pieces">
+          {pieces.map(({ work, parts: [track, ...more] }) => (
+            <li class:list={{ track: !!track }} {...(track ? attributes(track, work.data.title, more) : {})}>
+              <div class="cover">
+                <a href={`/${work.id}`} tabindex="-1" aria-hidden="true"><Image src={work.data.cover ?? work.data.background} alt="" class:list={{ notation: work.data.notation && !work.data.cover }} style={`object-position:${work.data.position}`} widths={[500, 900, 1300]} sizes="(max-width: 760px) 100vw, 50vw" /></a>
+                {track && <button type="button" class="go" aria-label={`Play ${work.data.title}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z" /><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button>}
+              </div>
+              <div class="line">
+                <a href={`/${work.id}`}><h3>{work.data.title}</h3><p>{[work.data.translation && `${work.data.translation}.`, work.data.summary, work.data.year].filter(Boolean).join(' ')}</p></a>
+                {track?.wave && <span class="time">{clock([track, ...more].reduce((sum, t) => sum + (t.wave?.seconds ?? 0), 0))}</span>}
+              </div>
+              {more.map((t) => <span class="track" hidden {...attributes(t)} />)}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <AllWorks works={works} title={page.all} audio={audio} />
+    </div>
+  </music-page>
+</Page>
+<style is:global>
+  music-page { display: block }
+  music-page .backdrop img { position: absolute; inset: 0; opacity: 0; transition: opacity 1s }
+  music-page .backdrop img.on { opacity: .62 }
+  music-page .backdrop img.notation.on { opacity: .2 }
+  .stage.track { display: block; padding: 0; border: 0 }
+  .stage .wrap { min-height: calc(100svh - 150px); display: flex; flex-direction: column; padding-block: clamp(10px, 3vh, 40px) 20px }
+  .stage .head { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline }
+  .stage h1 { font-size: clamp(2.2rem, 4.4vw, 3.8rem); line-height: 1 }
+  .stage .now { margin-top: auto; padding-top: 60px; display: flex; align-items: center; gap: clamp(16px, 2.6vw, 40px) }
+  .stage .go { flex: none; width: clamp(68px, 8.5vw, 124px); height: clamp(68px, 8.5vw, 124px); background: var(--ink) }
+  .stage .go svg { width: 38%; fill: #000 }
+  .stage .go:hover { background: var(--accent) }
+  .stage .go:hover svg { fill: #000 }
+  .stage .title { font-size: clamp(2.6rem, 8vw, 7.4rem); line-height: .95 }
+  .stage .note { margin-top: 10px; font-size: 1.1rem }
+  .stage .wave { height: clamp(90px, 19vh, 190px); margin-top: clamp(18px, 3vh, 36px) }
+  .stage .wave path { stroke: var(--ink); stroke-width: 2 }
+  .rest { background: linear-gradient(transparent, var(--bg) 200px); padding-top: clamp(90px, 11vw, 170px); margin-bottom: calc(-1 * clamp(80px, 12vw, 160px)); padding-bottom: clamp(80px, 12vw, 160px) }
+  .pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 3vw, 48px) clamp(14px, 1.8vw, 28px); margin-top: 28px }
+  .pieces .track { display: block; padding: 0; border: 0 }
+  .pieces .cover { position: relative; overflow: hidden }
+  .pieces .go { position: absolute; left: 16px; bottom: 16px; width: 68px; height: 68px; background: rgb(0 0 0 / .72); border: 1px solid var(--ink); transition: background .3s }
+  .pieces .go svg { width: 28px }
+  .pieces .go:hover, .pieces .playing .go { background: var(--ink) }
+  .pieces .go:hover svg, .pieces .playing .go svg { fill: #000 }
+  .pieces img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; transition: transform 1.2s cubic-bezier(.2, .7, .2, 1) }
+  .pieces li:hover img { transform: scale(1.025) }
+  .pieces .line { display: flex; align-items: center; gap: 12px; padding-top: 14px }
+  .pieces .line a { flex: 1; text-decoration: none }
+  .pieces .line p { color: var(--quiet) }
+  .pieces img.notation { opacity: .55 }
+  /* With an odd number of pieces the first one takes the whole row. */
+  .pieces li:first-child:nth-last-child(odd) { grid-column: 1 / -1 }
+  .pieces li:first-child:nth-last-child(odd) img { aspect-ratio: 21 / 9 }
+  .rest all-works { margin-top: clamp(70px, 9vw, 130px) }
+  .plain { padding-top: clamp(30px, 7vw, 100px) }
+  @media (max-width: 760px) { .pieces { grid-template-columns: minmax(0, 1fr) } .pieces li:first-child:nth-last-child(odd) img { aspect-ratio: 3 / 2 } }
+  @media (max-width: 640px) { .stage .wave { height: 90px } .stage .wave path { stroke-width: 1 } .stage .now { align-items: flex-end } }
+</style>
+<script>
+  class MusicPage extends HTMLElement {
+    connectedCallback() {
+      const stage = this.querySelector<HTMLElement>('.stage')!;
+      const rows = [...this.querySelectorAll<HTMLElement>('.track:not(.stage)')];
+      const pictures = [...this.querySelectorAll<HTMLImageElement>('.backdrop img')];
+      const show = (e: Event) => {
+        const row = rows.find((r) => r.dataset.url === (e as CustomEvent).detail);
+        if (!row || !this.isConnected) return;
+        Object.assign(stage.dataset, row.dataset);
+        delete stage.dataset.parts;
+        delete stage.dataset.label;
+        stage.querySelector('.title')!.textContent = row.dataset.title!;
+        stage.querySelector('.note')!.textContent = row.dataset.work!;
+        if (row.dataset.accent) stage.style.setProperty('--accent', row.dataset.accent); else stage.style.removeProperty('--accent');
+        stage.querySelector('.wave path')?.setAttribute('d', row.dataset.wave!);
+        for (const p of pictures) {
+          const on = p.dataset.src === row.dataset.picture;
+          if (on && !p.getAttribute('src')) p.src = p.dataset.src!; // fetched the first time it is needed
+          p.classList.toggle('on', on);
+        }
+      };
+      document.addEventListener('player:track', show);
+      this.addEventListener('gone', () => document.removeEventListener('player:track', show));
+    }
+    disconnectedCallback() { this.dispatchEvent(new Event('gone')); }
+  }
+  if (!customElements.get('music-page')) customElements.define('music-page', MusicPage);
+</script>

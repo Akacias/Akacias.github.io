@@ -1,0 +1,7 @@
+---
+const { url, title = 'SoundCloud player' } = Astro.props as { url: string; title?: string };
+const list = url.includes('/playlists/') || url.includes('/sets/');
+const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23121110&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false`;
+---
+<iframe title={title} src={src} height={list ? 420 : 166} loading="lazy" allow="autoplay"></iframe>
+<style>iframe { width: 100%; border: 0; display: block; filter: invert(.93) hue-rotate(180deg) }</style>

@@ -1,0 +1,82 @@
+---
+// Loops that run in step. Visitors switch each one on and off, as a game would.
+import { mediaUrl } from '../lib/works';
+interface Props { work: string; intro?: string; layers: { title: string; file: string; on: boolean }[] }
+const { work, intro, layers } = Astro.props;
+---
+<layer-mixer>
+  {intro && <p>{intro}</p>}
+  <button type="button" class="run"><span>Start</span></button>
+  <ul>
+    {layers.map((l) => <li><button type="button" data-url={mediaUrl(work, l.file)} aria-pressed={String(l.on)}><span class="serif">{l.title}</span><i aria-hidden="true"></i></button></li>)}
+  </ul>
+  <p role="status" class="status"></p>
+</layer-mixer>
+<style is:global>
+  layer-mixer { display: block; background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); padding: clamp(18px, 2.6vw, 34px) }
+  layer-mixer > p { max-width: 38em }
+  layer-mixer .run { margin-block: 18px; min-height: 48px; padding-inline: 26px; background: var(--ink); color: #000; border-radius: 99px }
+  layer-mixer ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px }
+  layer-mixer li button { width: 100%; height: 120px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; border: 1px solid var(--line); opacity: .6; transition: opacity .3s, background .3s }
+  layer-mixer li button[aria-pressed=true] { opacity: 1; background: color-mix(in srgb, var(--accent) 26%, transparent); border-color: var(--accent) }
+  layer-mixer li span { font-size: 1.5rem }
+  layer-mixer i { height: 4px; width: calc(var(--level, 0) * 100%); background: var(--accent) }
+  layer-mixer .status:empty { display: none }
+</style>
+<script>
+  import { quiet } from '../lib/sound';
+  class LayerMixer extends HTMLElement {
+    context?: AudioContext;
+    connectedCallback() {
+      const run = this.querySelector<HTMLButtonElement>('.run')!;
+      const label = run.querySelector('span')!;
+      const status = this.querySelector('.status')!;
+      const pads = [...this.querySelectorAll<HTMLButtonElement>('li button')];
+      const gains: GainNode[] = [];
+      const meters: AnalyserNode[] = [];
+      let playing = false;
+      const meter = () => {
+        pads.forEach((pad, i) => {
+          const data = new Float32Array(512);
+          if (playing) meters[i].getFloatTimeDomainData(data);
+          pad.style.setProperty('--level', String(Math.min(1, Math.sqrt(data.reduce((s, x) => s + x * x, 0) / 512) * 3)));
+        });
+        if (playing && this.isConnected) requestAnimationFrame(meter);
+      };
+      const set = async (on: boolean) => {
+        playing = on;
+        label.textContent = on ? 'Stop' : 'Start';
+        if (on) { quiet(this); await this.context!.resume(); meter(); } else await this.context?.suspend();
+      };
+      run.onclick = async () => {
+        if (this.context) return set(!playing);
+        const context = (this.context = new AudioContext());
+        run.disabled = true;
+        label.textContent = 'Loading';
+        try {
+          const buffers = await Promise.all(pads.map(async (pad) => context.decodeAudioData(await (await fetch(pad.dataset.url!)).arrayBuffer())));
+          const at = context.currentTime + 0.1;
+          const length = Math.min(...buffers.map((b) => b.duration));
+          buffers.forEach((buffer, i) => {
+            const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopEnd: length });
+            const gain = new GainNode(context, { gain: pads[i].ariaPressed === 'true' ? 1 : 0 });
+            const analyser = new AnalyserNode(context, { fftSize: 1024 });
+            source.connect(gain).connect(analyser).connect(context.destination);
+            gains.push(gain); meters.push(analyser);
+            source.start(at);
+          });
+          await set(true);
+        } catch { this.context = undefined; label.textContent = 'Start'; status.textContent = 'The layers could not be loaded. Check your connection and press Start again.'; }
+        run.disabled = false;
+      };
+      pads.forEach((pad, i) => (pad.onclick = () => {
+        const on = pad.getAttribute('aria-pressed') !== 'true';
+        pad.setAttribute('aria-pressed', String(on));
+        if (gains[i]) gains[i].gain.setTargetAtTime(on ? 1 : 0, this.context!.currentTime, 0.25);
+      }));
+      this.addEventListener('quiet', () => playing && set(false));
+    }
+    disconnectedCallback() { this.context?.close(); this.context = undefined; }
+  }
+  if (!customElements.get('layer-mixer')) customElements.define('layer-mixer', LayerMixer);
+</script>

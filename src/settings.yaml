@@ -1,0 +1,62 @@
+# Everything that is not a single work lives here. Edit the text, save, done.
+
+name: Matīss Vikmanis
+email: matiss@vikmanis.eu
+description: Composer and sound designer for games and film. FMOD Studio and Unreal Engine.
+
+# The colours and the width of the whole site.
+theme:
+  background: "#070707"
+  text: "#f2efe9"
+  quiet: "#b4afa6"      # secondary text
+  accent: "#e8e2d4"     # used when a work has no accent of its own
+  width: 1320px         # widest the content gets
+
+menu:
+  - { label: Games & Media, link: /games-media }
+  - { label: Music, link: /music }
+  - { label: About, link: /about }
+  - { label: Contact, link: /contact }
+
+social:
+  - { label: LinkedIn, link: https://www.linkedin.com/in/matiss-vikmanis/ }
+  - { label: Instagram, link: https://www.instagram.com/vikmanismt/ }
+  - { label: YouTube, link: https://youtube.com/@vikmanis2004 }
+  - { label: GitHub, link: "https://github.com/Akacias?tab=repositories" }
+  - { label: SoundCloud, link: https://soundcloud.com/vikmanis }
+
+# The order groups appear in under All works on the Music page.
+# A new category used in a work shows up by itself, after these.
+categories:
+  - Choir
+  - Ensemble and solo
+  - Electronics
+  - Songs and tracks
+  - Installation and performance
+
+# Pictures live in src/images.
+home:
+  background: portrait.jpg
+  lines: [Composer, Sound Designer]
+  intro: Music and sound design for games and film. I work in FMOD Studio and Unreal Engine.
+
+games-media:
+  background: live.jpg
+  title: Games & Media
+  intro: Games I’ve made, and music for games and film.
+  # The tracks themselves are listed in src/music/tracks.yaml.
+  styles:
+    title: Music by style
+    intro: Examples of various styles and genres in my toolbox.
+    background: stones.jpg
+
+music:
+  title: Music
+  intro: Concert works, songs, installations and live performances.
+  pieces: Selected pieces
+  all: All works
+
+contact:
+  background: site.jpg
+  title: Contact
+  text: "I’m open to studio jobs and internships, as well as game audio, scoring, installations and collaborations. Send me a few lines about the position or project: what it is, what you need, and your timeline. I reply within 2 to 3 working days."

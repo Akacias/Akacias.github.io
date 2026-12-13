@@ -1,0 +1,7 @@
+---
+const { peaks } = Astro.props as { peaks: number[] };
+import { drawing } from '../lib/sound';
+---
+<button type="button" class="wave" tabindex="-1" aria-hidden="true">
+  <svg viewBox={`0 0 ${peaks.length * 3} 60`} preserveAspectRatio="none"><path d={drawing(peaks)} /></svg>
+</button>

@@ -1,0 +1,70 @@
+---
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource-variable/instrument-sans';
+import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { settings } from '../lib/settings';
+import PlayerBar from '../components/PlayerBar.astro';
+
+interface Props { title?: string; description?: string; accent?: string; share?: ImageMetadata }
+const { title, description = settings.description, accent, share } = Astro.props;
+const t = settings.theme;
+const vars = `--bg:${t.background};--ink:${t.text};--quiet:${t.quiet};--accent:${accent ?? t.accent};--width:${t.width}`;
+const here = Astro.url.pathname.replace(/\/$/, '') || '/';
+const card = share && (await getImage({ src: share, width: 1200, format: 'jpg' }));
+---
+<!doctype html>
+<html lang="en" style={vars}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} | ${settings.name}` : settings.name}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={t.background} />
+    <meta property="og:title" content={title ?? settings.name} />
+    <meta property="og:description" content={description} />
+    {card && <meta property="og:image" content={new URL(card.src, Astro.site)} />}
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <ClientRouter />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <div class="wrap bar">
+        <a class="name serif" href="/">{settings.name}</a>
+        <nav aria-label="Main">
+          {settings.menu.map((m: any) => <a href={m.link} aria-current={here === m.link ? 'page' : undefined}>{m.label}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main id="content"><slot /></main>
+    <footer>
+      <div class="wrap foot">
+        <a class="mail serif" href={`mailto:${settings.email}`}>{settings.email}</a>
+        <ul>{settings.social.map((s: any) => <li><a href={s.link}>{s.label}</a></li>)}</ul>
+      </div>
+    </footer>
+    <PlayerBar />
+  </body>
+</html>
+<style>
+  header { position: sticky; top: 0; z-index: 10; background: linear-gradient(color-mix(in srgb, var(--bg) 96%, transparent) 55%, transparent) }
+  .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 32px; padding-block: 16px 26px }
+  .name { font-size: 1.6rem; text-decoration: none; padding-block: 6px }
+  nav { display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 2.4vw, 32px); font-size: 1rem }
+  nav a { text-decoration: none; padding-block: 9px; color: var(--quiet) }
+  nav a:hover, nav a[aria-current] { color: var(--ink) }
+  nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--accent) }
+  footer { margin-top: clamp(80px, 12vw, 160px); background: color-mix(in srgb, var(--bg) 75%, transparent) }
+  .foot { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: baseline; justify-content: space-between; padding-block: 40px 48px; border-top: 1px solid var(--line) }
+  .mail { font-size: clamp(1.6rem, 3vw, 2.4rem); text-decoration: none }
+  .mail:hover { text-decoration: underline }
+  ul { display: flex; flex-wrap: wrap; gap: 4px 22px }
+  ul a { color: var(--quiet); text-decoration: none; display: block; padding-block: 8px }
+  ul a:hover { color: var(--ink) }
+  @media (max-width: 560px) { nav { width: 100%; flex-wrap: nowrap; justify-content: space-between; gap: 8px; padding-right: 0; font-size: 1rem; white-space: nowrap } .bar { padding-block: 10px 18px } .name { width: 100% } header { position: relative } }
+</style>

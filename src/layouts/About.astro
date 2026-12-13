@@ -1,0 +1,22 @@
+---
+import Page from './Page.astro';
+import Backdrop from '../components/Backdrop.astro';
+import { Image } from 'astro:assets';
+import { settings, siteImage } from '../lib/settings';
+const { frontmatter } = Astro.props;
+const photo = siteImage(frontmatter.photo);
+---
+<Page title={frontmatter.title} share={photo}>
+  <Backdrop image={siteImage(settings.home.background)} position="60% 40%" strength={0.14} />
+  <div class="wrap grid">
+    <div class="side"><h1>{frontmatter.title}</h1><Image src={photo} alt={`${settings.name} performing at a keyboard in red and blue stage light`} widths={[600, 1000, 1600]} sizes="(max-width: 900px) 100vw, 50vw" loading="eager" /></div>
+    <div class="prose"><slot /></div>
+  </div>
+</Page>
+<style>
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px clamp(32px, 6vw, 100px); padding-top: clamp(30px, 7vw, 100px) }
+  .side { align-self: start; position: sticky; top: 100px; display: grid; gap: 32px }
+  img { height: auto }
+  .prose > :global(p:first-child) { font-size: 1.4rem; line-height: 1.4 }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr) } .side { position: static } }
+</style>

@@ -1,0 +1,18 @@
+---
+import Page from '../layouts/Page.astro';
+import Backdrop from '../components/Backdrop.astro';
+import { settings, siteImage } from '../lib/settings';
+const page = settings.contact;
+---
+<Page title={page.title} description={page.text}>
+  <Backdrop image={siteImage(page.background)} position="30% 40%" strength={0.42} />
+  <div class="wrap">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.text}</p>
+    <a class="serif" href={`mailto:${settings.email}`}>{settings.email}</a>
+  </div>
+</Page>
+<style>
+  .wrap { min-height: 66svh; padding-top: clamp(30px, 7vw, 100px); display: grid; align-content: start; justify-items: start; gap: 28px }
+  a { font-size: clamp(2.1rem, 6vw, 5rem); margin-top: 16px; overflow-wrap: anywhere; text-decoration-thickness: 1px }
+</style>

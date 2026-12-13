@@ -1,0 +1,20 @@
+---
+import Page from '../layouts/Page.astro';
+import Backdrop from '../components/Backdrop.astro';
+import Grid from '../components/Grid.astro';
+import StyleTracks from '../components/StyleTracks.astro';
+import { settings, siteImage } from '../lib/settings';
+import { allWorks, inSection } from '../lib/works';
+const page = settings['games-media'];
+const works = inSection(await allWorks(), 'games-media');
+---
+<Page title={page.title} description={page.intro} share={siteImage(page.background)}>
+  <Backdrop image={siteImage(page.background)} strength={0.3} />
+  <div class="wrap head"><h1>{page.title}</h1><p class="lead">{page.intro}</p></div>
+  <div class="wrap"><Grid works={works} /></div>
+  <StyleTracks />
+</Page>
+<style>
+  .head { padding-block: clamp(30px, 7vw, 100px) clamp(32px, 5vw, 64px) }
+  .head .lead { margin-top: 22px }
+</style>

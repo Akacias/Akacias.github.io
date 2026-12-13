@@ -1,0 +1,23 @@
+---
+// A list of tracks with waveforms. Sound plays in the bar at the bottom, which survives page changes.
+import { mediaUrl } from '../lib/works';
+import { waveform } from '../lib/peaks';
+import { clock } from '../lib/sound';
+import '../styles/tracks.css';
+interface Props { work: string; workTitle: string; tracks: { title: string; file: string; note?: string }[] }
+import Waveform from './Waveform.astro';
+const { work, workTitle, tracks } = Astro.props;
+const rows = await Promise.all(tracks.map(async (t) => ({ ...t, url: mediaUrl(work, t.file), wave: await waveform(`content/works/${work}`, t.file) })));
+---
+<ol class="tracks">
+  {rows.map((t) => (
+    <li class="track" data-url={t.url} data-title={t.title} data-work={workTitle} data-href={`/${work}`}>
+      <button type="button" class="go" aria-label={`Play ${t.title}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z" /><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button>
+      <div class="name"><span class="serif">{t.title}</span>{t.note && <small>{t.note}</small>}</div>
+      {t.wave && (
+        <Waveform peaks={t.wave.peaks} />
+      )}
+      <span class="time">{t.wave && clock(t.wave.seconds)}</span>
+    </li>
+  ))}
+</ol>

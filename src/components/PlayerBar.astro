@@ -1,0 +1,111 @@
+---
+// Stays in place while visitors move between pages, so the music does not stop.
+---
+<player-bar transition:persist="player" hidden>
+  <audio preload="metadata"></audio>
+  <button type="button" data-do="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z" /><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button>
+  <a href="/"><span class="serif"></span> <small></small></a>
+  <input type="range" min="0" max="1000" value="0" aria-label="Position" />
+  <output>0:00</output>
+  <button type="button" data-do="close">Close</button>
+</player-bar>
+<style is:global>
+  player-bar { position: fixed; inset: auto 0 0; z-index: 20; display: flex; align-items: center; gap: clamp(12px, 2vw, 28px); padding: 8px var(--gutter) calc(8px + env(safe-area-inset-bottom)); background: #141312; border-top: 1px solid var(--line) }
+  player-bar[hidden] { display: none }
+  player-bar button { min-height: 44px }
+  player-bar svg { width: 24px; fill: var(--ink); display: block }
+  player-bar .i-play { display: inline } player-bar .i-pause { display: none }
+  player-bar.playing .i-play { display: none } player-bar.playing .i-pause { display: inline }
+  player-bar a { text-decoration: none; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  player-bar .serif { font-size: 1.35rem; text-wrap: nowrap }
+  player-bar small { color: var(--quiet); font-size: .94rem; margin-left: 8px }
+  player-bar input { flex: 1 }
+  player-bar output { font-variant-numeric: tabular-nums }
+  @media (max-width: 640px) { player-bar small { display: none } player-bar a { max-width: 42vw } }
+</style>
+<script>
+  import { quiet, clock } from '../lib/sound';
+  class PlayerBar extends HTMLElement {
+    life?: AbortController;
+    // On a page change the browser briefly adds the new page's own player, then swaps the playing one back in.
+    // The one that was moved keeps going; the one that was thrown away must stop reacting to the page.
+    disconnectedCallback() {
+      queueMicrotask(() => {
+        if (this.isConnected) return;
+        this.life?.abort();
+        this.life = undefined;
+        this.querySelector('audio')?.pause();
+      });
+    }
+    connectedCallback() {
+      if (this.life) return; // moved to a new page: keep playing
+      this.life = new AbortController();
+      const { signal } = this.life;
+      const audio = this.querySelector('audio')!;
+      const range = this.querySelector('input')!;
+      const link = this.querySelector('a')!;
+      const button = this.querySelector<HTMLButtonElement>('[data-do=play]')!;
+      let url = '';
+      const rows = () => [...document.querySelectorAll<HTMLElement>('.track')];
+      // One button can stand for a work in several parts.
+      const holds = (row: HTMLElement) => !!url && (row.dataset.url === url || !!row.dataset.parts?.split('|').includes(url));
+      const announce = () => url && document.dispatchEvent(new CustomEvent('player:track', { detail: url }));
+      const paint = () => {
+        const p = audio.currentTime / audio.duration || 0;
+        range.value = String(p * 1000);
+        range.style.setProperty('--p', `${p * 100}%`);
+        this.querySelector('output')!.textContent = clock(audio.currentTime);
+        this.classList.toggle('playing', !audio.paused);
+        button.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+        for (const row of rows()) {
+          const current = holds(row);
+          row.classList.toggle('current', current);
+          row.classList.toggle('playing', current && !audio.paused);
+          row.querySelector('.go')?.setAttribute('aria-label', `${current && !audio.paused ? 'Pause' : 'Play'} ${row.dataset.label ?? row.dataset.title}`);
+          row.querySelector<HTMLElement>('.wave')?.style.setProperty('--p', current ? `${p * 100}%` : '0%');
+        }
+        document.body.style.setProperty('--player', this.hidden ? '0px' : '62px');
+      };
+      const load = (row: HTMLElement) => {
+        url = row.dataset.url!;
+        audio.src = url;
+        link.href = row.dataset.href!;
+        link.querySelector('.serif')!.textContent = row.dataset.title!;
+        link.querySelector('small')!.textContent = row.dataset.work!;
+        this.hidden = false;
+        announce();
+      };
+      const toggle = () => (audio.paused ? audio.play() : audio.pause());
+      document.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        const row = target.closest<HTMLElement>('.track');
+        if (!row) return;
+        const wave = target.closest<HTMLElement>('.wave');
+        const same = row.dataset.url === url;
+        if (wave) {
+          const box = wave.getBoundingClientRect();
+          const at = (e.clientX - box.left) / box.width;
+          const wanted = row.dataset.url;
+          const seek = () => { if (wanted !== url) return; audio.currentTime = at * audio.duration; audio.play(); };
+          if (!same) { load(row); audio.addEventListener('loadedmetadata', seek, { once: true }); } else seek();
+        } else if (target.closest('.go')) {
+          if (holds(row)) toggle(); else { load(row); audio.play(); }
+        }
+      }, { signal });
+      button.onclick = toggle;
+      range.oninput = () => { audio.currentTime = (+range.value / 1000) * audio.duration; };
+      this.querySelector<HTMLButtonElement>('[data-do=close]')!.onclick = () => { audio.pause(); this.hidden = true; paint(); };
+      for (const name of ['timeupdate', 'play', 'pause', 'loadedmetadata']) audio.addEventListener(name, paint, { signal });
+      audio.addEventListener('play', () => quiet(this), { signal });
+      audio.addEventListener('ended', () => {
+        // A piece can be listed twice on a page; it plays once.
+        const list = rows().filter((r, i, all) => !r.matches('.stage') && all.findIndex((o) => !o.matches('.stage') && o.dataset.url === r.dataset.url) === i);
+        const next = list[list.findIndex((r) => r.dataset.url === url) + 1];
+        if (next && list.some((r) => r.dataset.url === url)) { load(next); audio.play(); }
+      }, { signal });
+      this.addEventListener('quiet', () => audio.pause(), { signal });
+      document.addEventListener('astro:page-load', () => { announce(); paint(); }, { signal });
+    }
+  }
+  if (!customElements.get('player-bar')) customElements.define('player-bar', PlayerBar);
+</script>

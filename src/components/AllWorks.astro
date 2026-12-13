@@ -1,0 +1,106 @@
+---
+// Every work in the Music section, folded away until asked for. Stays readable with any number of works.
+// Pointing at a title puts that work's picture behind the list.
+import { Image } from 'astro:assets';
+import { byCategory, offers, type Work } from '../lib/works';
+import { attributes, type Recording } from '../lib/stage';
+import '../styles/tracks.css';
+const { works, title, audio } = Astro.props as { works: Work[]; title: string; audio: Map<string, Recording[]> };
+const groups = byCategory(works);
+const all = groups.flatMap((g) => g.works);
+---
+<all-works id="all">
+  <details>
+    <summary><span class="wrap"><span class="serif name">{title}</span><span class="count">{all.length}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8 8 8-8" /></svg></span></summary>
+    <div class="pictures" aria-hidden="true">
+      {all.map((w) => <Image src={w.data.background} alt="" data-for={w.id} widths={[800, 1600]} sizes="100vw" loading="lazy" class:list={{ notation: w.data.notation }} style={`object-position:${w.data.position}`} />)}
+    </div>
+    <div class="wrap list">
+      <div class="filter" role="group" aria-label="Show">
+        <button type="button" aria-pressed="true" data-show="">All</button>
+        {groups.map((g) => <button type="button" aria-pressed="false" data-show={g.name}>{g.name}</button>)}
+      </div>
+      {groups.map((g) => (
+        <section data-group={g.name}>
+          <h3>{g.name}</h3>
+          <ul>
+            {g.works.map((w) => { const [track, ...more] = audio.get(w.id) ?? []; return (
+              <li class:list={['row', { track: !!track }]} data-id={w.id} {...(track ? attributes(track, w.data.title, more) : {})}>
+              {track && <button type="button" class="go" aria-label={`Play ${w.data.title}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z" /><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button>}
+              <a href={`/${w.id}`}>
+                <span class="title serif">{w.data.title}{w.data.translation && <small>{w.data.translation}</small>}</span>
+                <span class="sum">{w.data.summary}</span>
+                <span class="has">{offers(w).join(', ')}</span>
+                <span class="year">{w.data.year}</span>
+              </a>
+              {more.map((t) => <span class="track" hidden {...attributes(t)} />)}
+              </li>
+            ); })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </details>
+</all-works>
+<style>
+  all-works { display: block; position: relative; isolation: isolate; scroll-margin-top: 80px }
+  summary { list-style: none; cursor: pointer }
+  summary::-webkit-details-marker { display: none }
+  summary .wrap { display: flex; align-items: baseline; gap: 18px; border-block: 1px solid var(--line); padding-block: clamp(20px, 2.6vw, 34px) }
+  details[open] summary .wrap { border-bottom-color: transparent }
+  .name { font-size: clamp(2.2rem, 4.4vw, 3.8rem) }
+  .count { color: var(--quiet); font-size: 1.2rem; font-variant-numeric: tabular-nums }
+  summary svg { width: 30px; margin-left: auto; align-self: center; fill: none; stroke: var(--ink); stroke-width: 1.4; transition: transform .35s }
+  details[open] summary svg { transform: rotate(180deg) }
+  summary:hover svg { stroke: var(--accent) }
+  .pictures { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; z-index: -1; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent) }
+  .pictures img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s }
+  .pictures img.on { opacity: .42 }
+  .pictures img.notation.on { opacity: .2 }
+  .filter { display: flex; flex-wrap: wrap; gap: 4px 26px; padding-bottom: 12px }
+  .filter button { min-height: 44px; color: var(--quiet) }
+  .filter button:hover { color: var(--ink) }
+  .filter [aria-pressed=true] { color: var(--ink); text-decoration: underline; text-underline-offset: .4em; text-decoration-color: var(--accent) }
+  section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 4fr); gap: 0 32px; border-top: 1px solid var(--line); padding-block: 22px 36px }
+  section[hidden] { display: none }
+  h3 { font-size: 1.5rem; line-height: 1.15; padding-top: 18px; color: var(--quiet) }
+  .row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: center; padding: 0; border: 0 }
+  .row a { grid-column: 2 }
+  .row .go { width: 48px; height: 48px; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); background: rgb(0 0 0 / .4) }
+  .row .go svg { width: 20px }
+  .row .go:hover, .row.playing .go { background: var(--ink); border-color: var(--ink) }
+  .row .go:hover svg, .row.playing .go svg { fill: #000 }
+  a { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) 8.5em 3em; gap: 4px 24px; align-items: baseline; padding-block: 12px; text-decoration: none; transition: opacity .3s }
+  .title { font-size: clamp(2rem, 3.4vw, 3rem); transition: transform .35s cubic-bezier(.2, .7, .2, 1) }
+  a:hover .title, a:focus-visible .title { transform: translateX(10px) }
+  .title small { display: block; margin-top: 2px; font: 400 1rem/1.4 'Instrument Sans Variable', sans-serif; letter-spacing: 0; color: var(--quiet) }
+  .sum { line-height: 1.4 }
+  .has, .year { color: var(--quiet); font-variant-numeric: tabular-nums }
+  ul:hover .row:not(:hover) a { opacity: .55 }
+  @media (max-width: 1000px) { .row { align-items: start } .row .go { margin-top: 6px } section { grid-template-columns: minmax(0, 1fr) } a { grid-template-columns: minmax(0, 1fr) auto } .title, .sum { grid-column: 1 } .year { grid-column: 2; grid-row: 1 } .has { grid-column: 1 } h3 { padding-top: 0; margin-bottom: 8px } }
+</style>
+<script>
+  class AllWorks extends HTMLElement {
+    connectedCallback() {
+      const details = this.querySelector('details')!;
+      // Open when linked to directly, and still open when coming back from a work.
+      details.open = location.hash === '#all' || sessionStorage.getItem('all-works') === 'open';
+      details.ontoggle = () => sessionStorage.setItem('all-works', details.open ? 'open' : '');
+      const pictures = [...this.querySelectorAll<HTMLImageElement>('.pictures img')];
+      const show = (id?: string) => pictures.forEach((p) => p.classList.toggle('on', p.dataset.for === id));
+      const links = [...this.querySelectorAll<HTMLElement>('[data-id]')];
+      for (const link of links) { link.onpointerenter = () => show(link.dataset.id); link.addEventListener('focusin', () => show(link.dataset.id)); }
+      // Without a mouse, the work in the middle of the screen sets the picture.
+      if (matchMedia('(hover: none)').matches) {
+        const eye = new IntersectionObserver((seen) => seen.forEach((s) => s.isIntersecting && show((s.target as HTMLElement).dataset.id)), { rootMargin: '-45% 0px -45% 0px' });
+        links.forEach((l) => eye.observe(l));
+      }
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-show]')];
+      for (const b of buttons) b.onclick = () => {
+        buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        this.querySelectorAll<HTMLElement>('[data-group]').forEach((g) => { g.hidden = !!b.dataset.show && g.dataset.group !== b.dataset.show; });
+      };
+    }
+  }
+  if (!customElements.get('all-works')) customElements.define('all-works', AllWorks);
+</script>

@@ -1,0 +1,78 @@
+---
+// A still with one play button. YouTube and Vimeo load only after it is pressed.
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { mediaUrl } from '../lib/works';
+interface Props { work: string; title?: string; file?: string; youtube?: string; vimeo?: string; poster?: ImageMetadata }
+const { work, title = 'video', file, youtube, vimeo, poster } = Astro.props;
+const still = poster && (await getImage({ src: poster, width: 1600, format: 'webp' })).src;
+const frame = youtube ? `https://www.youtube-nocookie.com/embed/${youtube}?autoplay=1&rel=0&playsinline=1` : vimeo ? `https://player.vimeo.com/video/${vimeo}?autoplay=1&dnt=1&byline=0&portrait=0` : undefined;
+---
+<video-box data-frame={frame} data-title={title}>
+  {file && <video src={mediaUrl(work, file)} poster={still} preload="metadata" playsinline></video>}
+  {!file && still && <img src={still} alt="" loading="lazy" />}
+  <button class="start" type="button" aria-label={`Play ${title}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg></button>
+  {file && (
+    <div class="controls" hidden>
+      <button type="button" data-do="play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /><path class="i-play" d="M7 4v16l13-8z" /></svg></button>
+      <input type="range" min="0" max="1000" value="0" step="1" aria-label="Position" />
+      <output>0:00</output>
+      <button type="button" data-do="mute">Mute</button>
+      <button type="button" data-do="full">Full screen</button>
+    </div>
+  )}
+</video-box>
+<style is:global>
+  video-box { position: relative; display: block; aspect-ratio: 16 / 9; background: #000; overflow: hidden }
+  video-box > img, video-box > video, video-box > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain }
+  video-box > img { opacity: .85; transition: opacity .4s }
+  video-box:hover > img { opacity: 1 }
+  .start { position: absolute; inset: 0; width: 100%; display: grid; place-items: center }
+  .start svg { width: clamp(64px, 8vw, 104px); padding: 1.6% ; fill: var(--ink); background: rgb(0 0 0 / .55); border: 1.5px solid var(--ink); border-radius: 50%; padding: clamp(18px, 2.2vw, 30px); transition: background .25s, fill .25s }
+  .start:hover svg { background: var(--ink); fill: #000 }
+  .controls { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 16px; padding: 40px 18px 10px; background: linear-gradient(transparent, rgb(0 0 0 / .85)); transition: opacity .3s; font-size: .94rem }
+  .controls[hidden] { display: none }
+  .controls button { min-height: 44px }
+  .controls svg { width: 22px; fill: var(--ink) }
+  .controls input { flex: 1 }
+  video-box.idle .controls { opacity: 0 }
+  video-box.idle:focus-within .controls { opacity: 1 }
+  .i-play { display: none } .paused .i-play { display: inline } .paused .i-pause { display: none }
+</style>
+<script>
+  import { quiet, clock } from '../lib/sound';
+  class VideoBox extends HTMLElement {
+    connectedCallback() {
+      const start = this.querySelector<HTMLButtonElement>('.start')!;
+      const video = this.querySelector('video');
+      if (!video) {
+        start.onclick = () => {
+          quiet(this);
+          const frame = Object.assign(document.createElement('iframe'), { src: this.dataset.frame, title: this.dataset.title, allow: 'autoplay; fullscreen; picture-in-picture', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin' });
+          this.replaceChildren(frame);
+          frame.focus();
+        };
+        return;
+      }
+      const bar = this.querySelector<HTMLElement>('.controls')!;
+      const range = bar.querySelector('input')!;
+      const time = bar.querySelector('output')!;
+      const play = bar.querySelector<HTMLButtonElement>('[data-do=play]')!;
+      const mute = bar.querySelector<HTMLButtonElement>('[data-do=mute]')!;
+      const toggle = () => (video.paused ? video.play() : video.pause());
+      let timer = 0;
+      const wake = () => { this.classList.remove('idle'); clearTimeout(timer); if (!video.paused) timer = window.setTimeout(() => this.classList.add('idle'), 2200); };
+      start.onclick = () => { start.remove(); bar.hidden = false; video.play(); play.focus(); };
+      video.onclick = play.onclick = toggle;
+      mute.onclick = () => { video.muted = !video.muted; mute.textContent = video.muted ? 'Unmute' : 'Mute'; };
+      bar.querySelector<HTMLButtonElement>('[data-do=full]')!.onclick = () =>
+        document.fullscreenElement ? document.exitFullscreen() : this.requestFullscreen ? this.requestFullscreen() : (video as any).webkitEnterFullscreen();
+      range.oninput = () => { video.currentTime = (+range.value / 1000) * video.duration; };
+      video.ontimeupdate = () => { const p = video.currentTime / video.duration || 0; range.value = String(p * 1000); range.style.setProperty('--p', `${p * 100}%`); time.textContent = clock(video.currentTime); };
+      video.onplay = video.onpause = () => { if (!video.paused) quiet(this); this.classList.toggle('paused', video.paused); play.setAttribute('aria-label', video.paused ? 'Play' : 'Pause'); wake(); };
+      this.onpointermove = wake;
+      this.addEventListener('quiet', () => video.pause());
+    }
+  }
+  if (!customElements.get('video-box')) customElements.define('video-box', VideoBox);
+</script>
